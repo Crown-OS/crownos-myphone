@@ -1,0 +1,23 @@
+[package]
+name = "crownos-myphone-link"
+description = "The crownlink session of CrownOS Phone: calls, collections and continuity requests to the paired phone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crownlink-linux.workspace = true
+crownos-ipc.workspace = true
+crownos-myphone-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

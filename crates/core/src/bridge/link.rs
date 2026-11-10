@@ -117,6 +117,10 @@ pub enum LinkCommand {
     CancelCapture {
         capture: u32,
     },
+    /// Ask where a capture stands, in case its `CaptureFinished` was lost.
+    CheckCapture {
+        capture: u32,
+    },
     LiveAction {
         device: DeviceKey,
         activity: String,

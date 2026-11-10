@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core"]
+members = ["crates/core", "crates/link"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,9 +11,16 @@ publish = false
 
 [workspace.dependencies]
 crownos-myphone-core = { path = "crates/core" }
+crownos-myphone-link = { path = "crates/link" }
+
+crownlink-linux = { path = "../crownlink-linux", default-features = false }
+crownos-ipc = { path = "../crownos-ipc", features = ["tokio"] }
 
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3.27"
 thiserror = "2"
+tokio = { version = "1.54", default-features = false, features = ["macros", "net", "rt", "sync", "time"] }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
