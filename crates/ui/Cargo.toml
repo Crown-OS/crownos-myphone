@@ -1,0 +1,20 @@
+[package]
+name = "crownos-myphone-ui"
+description = "The CrownUI window of CrownOS Phone: recents, contacts, voicemail, keypad and the phone's continuity controls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crownos-myphone-core.workspace = true
+crownui.workspace = true
+image.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+crowntest.workspace = true
+
+[lints]
+workspace = true
