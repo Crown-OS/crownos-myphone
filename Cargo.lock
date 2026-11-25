@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "crownos-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs",
  "notify",
@@ -513,6 +513,7 @@ dependencies = [
 name = "crownos-ipc"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "log",
  "postcard",
  "rustix",
