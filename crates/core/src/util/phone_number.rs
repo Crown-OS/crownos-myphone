@@ -29,15 +29,14 @@ pub fn digits(number: &str) -> String {
 /// same line; a withheld one is no other.
 #[must_use]
 pub fn same_line(left: &str, right: &str) -> bool {
-    let tail = |number: &str| -> Vec<u8> {
+    fn tail(number: &str) -> impl Iterator<Item = u8> + '_ {
         number
             .bytes()
-            .filter(u8::is_ascii_digit)
             .rev()
+            .filter(u8::is_ascii_digit)
             .take(LINE_TAIL)
-            .collect()
-    };
-    tail(left) == tail(right)
+    }
+    tail(left).eq(tail(right))
 }
 
 #[cfg(test)]
@@ -50,6 +49,15 @@ mod tests {
         assert_eq!(dialable("12+34"), "1234");
         assert_eq!(dialable("*31#,1;2"), "*31#,1;2");
         assert_eq!(dialable("call me"), "");
+    }
+
+    #[test]
+    fn short_codes_include_leading_zeroes_and_require_the_whole_number() {
+        assert!(same_line("12 34", "1-234"));
+        assert!(!same_line("01234", "1234"));
+        assert!(!same_line("1 234", "+1 555 000 1234"));
+        assert!(same_line("+44 (7700) 900 123", "0 7700 900 123"));
+        assert!(!same_line("withheld", "0"));
     }
 
     #[test]
