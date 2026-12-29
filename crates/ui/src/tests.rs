@@ -8,6 +8,33 @@ use crownui::prelude::{component, hstack, text};
 use crate::views::list_row::list_row;
 
 #[test]
+fn toggling_a_row_restores_its_hover_background() {
+    let mut app = TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::light());
+            let selected = cx.signal(false);
+            list_row(
+                cx,
+                "Contact".into(),
+                (text("Contact"),),
+                move |runtime| selected.get(runtime),
+                move |cx| selected.update(cx, |value| *value = !*value),
+            )
+        }),
+        240.0,
+        48.0,
+    );
+    let row = || role(Role::ListItem).name("Contact");
+    let idle = app.settle().frame_snapshot();
+    let hovered = app.hover(row()).settle().frame_snapshot();
+    assert_ne!(hovered, idle);
+    let selected = app.click(row()).settle().frame_snapshot();
+    assert_ne!(selected, hovered);
+    assert_ne!(selected, idle);
+    assert_eq!(app.click(row()).settle().frame_snapshot(), hovered);
+}
+
+#[test]
 fn clicking_a_list_row_calls_only_its_own_action() {
     let clicks = Rc::new(RefCell::new(Vec::new()));
     let recorded = Rc::clone(&clicks);
