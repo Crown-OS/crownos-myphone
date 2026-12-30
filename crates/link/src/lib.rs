@@ -15,4 +15,4 @@ mod session;
 mod subscribe;
 
 pub use error::LinkError;
-pub use session::{run, run_in};
+pub use session::{run, run_in, watch_devices};

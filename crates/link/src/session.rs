@@ -18,7 +18,7 @@ use crate::{
     job::{Job, Progress},
     phones::{Followup, Phones, Terms},
     plan::{self, Read},
-    subscribe::subscribe,
+    subscribe::{Scope, subscribe},
 };
 
 const FIRST_RETRY_DELAY: Duration = Duration::from_millis(250);
@@ -44,7 +44,7 @@ impl Endpoint {
 /// Serves `commands` against the session's crownlink until every command
 /// sender is gone, reporting to `events`.
 pub async fn run(events: UnboundedSender<LinkEvent>, commands: UnboundedReceiver<LinkCommand>) {
-    serve_link(Endpoint::Session, events, commands).await;
+    serve_link(Endpoint::Session, Scope::Full, events, commands).await;
 }
 
 /// Like [`run`] against a crownlink bound in `dir`.
@@ -53,11 +53,21 @@ pub async fn run_in(
     events: UnboundedSender<LinkEvent>,
     commands: UnboundedReceiver<LinkCommand>,
 ) {
-    serve_link(Endpoint::Directory(dir), events, commands).await;
+    serve_link(Endpoint::Directory(dir), Scope::Full, events, commands).await;
+}
+
+/// Watch paired devices without a command channel or subscriptions to phone content.
+pub async fn watch_devices(events: UnboundedSender<LinkEvent>) {
+    let (_keep_open, commands) = tokio::sync::mpsc::unbounded_channel();
+    tokio::select! {
+        () = events.closed() => {}
+        () = serve_link(Endpoint::Session, Scope::Devices, events.clone(), commands) => {}
+    }
 }
 
 async fn serve_link(
     endpoint: Endpoint,
+    scope: Scope,
     events: UnboundedSender<LinkEvent>,
     mut commands: UnboundedReceiver<LinkCommand>,
 ) {
@@ -65,7 +75,7 @@ async fn serve_link(
     let mut backoff = Backoff::new(FIRST_RETRY_DELAY, MAX_RETRY_DELAY);
     loop {
         let mut held = Duration::ZERO;
-        if let Some(session) = Session::open(&endpoint).await {
+        if let Some(session) = Session::open(&endpoint, scope).await {
             let opened = Instant::now();
             announce(&events, &mut announced, true);
             if session.serve(&mut commands, &events).await.is_break() {
@@ -130,6 +140,7 @@ struct Flight {
 }
 
 struct Session {
+    scope: Scope,
     client: AsyncClient,
     phones: Phones,
     flights: Vec<Flight>,
@@ -137,13 +148,14 @@ struct Session {
 }
 
 impl Session {
-    async fn open(endpoint: &Endpoint) -> Option<Self> {
+    async fn open(endpoint: &Endpoint, scope: Scope) -> Option<Self> {
         let mut client = endpoint.connect().ok()?;
-        timeout(SETUP_TIMEOUT, subscribe(&mut client))
+        timeout(SETUP_TIMEOUT, subscribe(&mut client, scope))
             .await
             .ok()?
             .ok()?;
         Some(Self {
+            scope,
             client,
             phones: Phones::default(),
             flights: Vec::new(),
@@ -177,7 +189,9 @@ impl Session {
         if self.relist(events).await.is_err() {
             return ControlFlow::Continue(());
         }
-        self.launch(plan::computer_headsets(), None, events);
+        if self.scope == Scope::Full {
+            self.launch(plan::computer_headsets(), None, events);
+        }
         loop {
             let deadline = self.flights.iter().map(|held| held.job.deadline()).min();
             let resync = self.resync.due().map(Instant::from_std);
@@ -292,6 +306,9 @@ impl Session {
     }
 
     fn read(&mut self, gained: &[Gained], events: &UnboundedSender<LinkEvent>) {
+        if self.scope == Scope::Devices {
+            return;
+        }
         for gained in gained {
             let id = gained.link.device();
             for Read { features, job } in plan::read(gained, self.phones.shared(id)) {

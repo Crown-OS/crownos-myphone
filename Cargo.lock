@@ -669,10 +669,14 @@ dependencies = [
 name = "crownos-myphone-ui"
 version = "0.1.0"
 dependencies = [
+ "crownlink-linux",
+ "crownos-ipc",
  "crownos-myphone-core",
+ "crownos-myphone-link",
  "crowntest",
  "crownui",
  "image",
+ "tempfile",
  "tokio",
 ]
 
