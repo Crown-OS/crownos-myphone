@@ -145,7 +145,10 @@ impl LiveCall {
         if self.number.is_empty() {
             self.number.clone_from(&report.number);
         }
-        self.phase = report.phase;
+        // A delayed setup event can arrive after the current call snapshot.
+        if !self.phase.is_connected() || report.phase.is_connected() {
+            self.phase = report.phase;
+        }
         self.answered = self.answered.or(report.answered);
     }
 
@@ -198,6 +201,14 @@ mod tests {
             phase,
             answered: None,
         }
+    }
+
+    #[test]
+    fn a_delayed_ringing_event_cannot_reopen_an_answered_call() {
+        let mut call = None;
+        LiveCall::follow(&mut call, &report("1", "555", CallPhase::Active));
+        LiveCall::follow(&mut call, &report("1", "555", CallPhase::Ringing));
+        assert_eq!(call.map(|call| call.phase), Some(CallPhase::Active));
     }
 
     #[test]

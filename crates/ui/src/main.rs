@@ -5,7 +5,7 @@ use crownui::{
     prelude::{AppConfig, component},
 };
 
-fn main() -> Result<(), crownui::RunError> {
+fn main() -> anyhow::Result<()> {
     crownui::run(
         component(|cx| {
             provide_configured_theme(cx);
@@ -18,5 +18,6 @@ fn main() -> Result<(), crownui::RunError> {
             shell(store)
         }),
         AppConfig::new("My Phone").size(520, 700),
-    )
+    )?;
+    Ok(())
 }
