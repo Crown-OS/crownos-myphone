@@ -12,13 +12,18 @@ const ROW_RADIUS: f32 = 10.0;
 const ROW_PADDING: f32 = 10.0;
 const ROW_GAP: f32 = 12.0;
 
-pub fn list_row<C: ViewSeq>(
+pub fn list_row<C, IsChosen, OnClick>(
     cx: &mut Cx,
     label: String,
     content: C,
-    chosen: impl Fn(&mut Runtime) -> bool + 'static,
-    on_click: impl Fn(&mut Cx) + 'static,
-) -> impl View + use<C> {
+    chosen: IsChosen,
+    on_click: OnClick,
+) -> impl View + use<C, IsChosen, OnClick>
+where
+    C: ViewSeq,
+    IsChosen: Fn(&mut Runtime) -> bool + 'static,
+    OnClick: Fn(&mut Cx) + 'static,
+{
     let theme = use_theme(cx);
     let hovered = cx.signal(false);
     hstack(content)

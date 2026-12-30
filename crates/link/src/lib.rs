@@ -7,12 +7,12 @@
 //! [`LinkEvent`]: crownos_myphone_core::bridge::link::LinkEvent
 
 pub mod convert;
-mod decode;
 pub mod error;
 mod job;
+mod phones;
 mod plan;
-mod roster;
 mod session;
+mod subscribe;
 
 pub use error::LinkError;
-pub use session::{run, run_in};
+pub use session::{run, run_in, watch_devices};

@@ -8,7 +8,11 @@ use crownos_myphone_core::{
         system::SystemCommand,
     },
     model::{
-        call::LiveCall, capture::CaptureOutcome, contact::Contact, device::DeviceKey, page::Page,
+        call::LiveCall,
+        capture::CaptureOutcome,
+        contact::Contact,
+        device::{DeviceKey, Service},
+        page::Page,
     },
 };
 use crownui::prelude::Cx;
@@ -36,8 +40,16 @@ fn apply(cx: &mut Cx, store: Store, event: LinkEvent) {
             follow_phones(cx, store);
         }
         LinkEvent::Call { device, report } => {
-            edit_phone(cx, store, device, |state| LiveCall::follow(&mut state.call, &report));
+            edit_phone(cx, store, device, |state| {
+                LiveCall::follow(&mut state.call, &report)
+            });
         }
+        LinkEvent::Calls { device, reports } => {
+            edit_phone(cx, store, device, |state| {
+                LiveCall::settle(&mut state.call, &reports)
+            });
+        }
+        LinkEvent::Withdrawn { device, service } => withdrawn(cx, store, device, service),
         LinkEvent::Collections {
             device,
             calls,
@@ -125,11 +137,16 @@ fn apply(cx: &mut Cx, store: Store, event: LinkEvent) {
         }
         LinkEvent::CaptureFinished { capture, outcome } => {
             let waiting = store.capture.with(cx, |state| match state {
-                CaptureState::Waiting { capture: held, kind } if *held == capture => Some(*kind),
+                CaptureState::Waiting {
+                    capture: held,
+                    kind,
+                } if *held == capture => Some(*kind),
                 _ => None,
             });
             if let Some(kind) = waiting {
-                store.capture.set(cx, CaptureState::Finished { kind, outcome });
+                store
+                    .capture
+                    .set(cx, CaptureState::Finished { kind, outcome });
             }
         }
         LinkEvent::ServiceFailed {
@@ -147,6 +164,20 @@ fn apply(cx: &mut Cx, store: Store, event: LinkEvent) {
 
 fn is_shown(cx: &mut Cx, store: Store, device: DeviceKey) -> bool {
     store.selected.get(cx) == Some(device)
+}
+
+fn withdrawn(cx: &mut Cx, store: Store, device: DeviceKey, service: Service) {
+    edit_phone(cx, store, device, |state| state.withdraw(service));
+    if is_shown(cx, store, device) {
+        match service {
+            Service::FindMy => {
+                store.ringing.set(cx, false);
+                store.locating.set(cx, Locating::Idle);
+            }
+            Service::AudioHandoff => store.audio_stream.set(cx, None),
+            _ => {}
+        }
+    }
 }
 
 fn contacts_page(

@@ -7,13 +7,23 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "crownos-myphone"
+path = "src/main.rs"
+
 [dependencies]
+anyhow = "1"
+crownos-myphone-link.workspace = true
 crownos-myphone-core.workspace = true
 crownui.workspace = true
 image.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["process", "fs"] }
+crownlink-linux.workspace = true
+crownos-ipc.workspace = true
+tempfile.workspace = true
 crowntest.workspace = true
 
 [lints]

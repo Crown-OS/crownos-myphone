@@ -8,6 +8,7 @@ use crownlink_linux::ipc::proto::{
     CaptureStatus, Collections, DeviceClass, DeviceId, DeviceInfo, DeviceLocation, Feature,
     FeatureSet, FocusInfo, PhoneKind, ScanFormat,
 };
+use crownos_myphone_core::bridge::link::LinkEvent;
 use crownos_myphone_core::model::{
     activity::{ActivityAction, ActivityClock, ActivityProgress, LiveActivity},
     call::{CallKind, CallPhase, CallReport, RecentCall},
@@ -216,6 +217,17 @@ pub fn counts(collections: Collections) -> (Option<CallCounts>, Option<ContactCo
         photos: contacts.can(proto::ContactCounters::PHOTOS),
     });
     (calls, contacts)
+}
+
+/// The counters `id` publishes, less those of a feature not in `shared`.
+#[must_use]
+pub fn collections(id: DeviceId, collections: Collections, shared: FeatureSet) -> LinkEvent {
+    let (calls, contacts) = counts(collections);
+    LinkEvent::Collections {
+        device: device_key(id),
+        calls: calls.filter(|_| shared.contains(Feature::CallHistory)),
+        contacts: contacts.filter(|_| shared.contains(Feature::Contacts)),
+    }
 }
 
 #[must_use]
