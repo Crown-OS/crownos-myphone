@@ -1,6 +1,10 @@
 use super::time::UnixMillis;
 use crate::util::phone_number::same_line;
 
+/// How the ids of the hands-free link's calls begin: they are D-Bus paths. The
+/// phone's own ids are not.
+const HANDS_FREE_ID: char = '/';
+
 /// What became of a call in the phone's call log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CallKind {
@@ -123,6 +127,14 @@ impl LiveCall {
         self.ids.contains(&report.id) || same_line(&self.number, &report.number)
     }
 
+    /// Whether `reports`, every call the phone itself reports, shows that this
+    /// one ended. Only the hands-free link can say that of its own calls.
+    fn is_over(&self, reports: &[CallReport]) -> bool {
+        self.ids.iter().all(|id| {
+            !id.starts_with(HANDS_FREE_ID) && !reports.iter().any(|report| report.id == *id)
+        })
+    }
+
     fn merge(&mut self, report: &CallReport) {
         if !self.ids.contains(&report.id) {
             self.ids.push(report.id.clone());
@@ -151,6 +163,17 @@ impl LiveCall {
             Some(_) => {}
             None if report.phase != CallPhase::Ended => *slot = Some(Self::new(report)),
             None => {}
+        }
+    }
+
+    /// The call `slot` holds once `reports` is known to be every call the
+    /// phone itself reports, however many reports before it were lost.
+    pub fn settle(slot: &mut Option<Self>, reports: &[CallReport]) {
+        if slot.as_ref().is_some_and(|call| call.is_over(reports)) {
+            *slot = None;
+        }
+        for report in reports {
+            Self::follow(slot, report);
         }
     }
 }
@@ -217,6 +240,20 @@ mod tests {
         LiveCall::follow(&mut call, &report("b", "222222222", CallPhase::Ringing));
         LiveCall::follow(&mut call, &report("b", "222222222", CallPhase::Ended));
         assert_eq!(call.as_ref().map(LiveCall::id), Some("a"));
+    }
+
+    #[test]
+    fn a_call_missing_from_the_phones_list_is_over_unless_hands_free_holds_it() {
+        let active = |id: &str| report(id, "555", CallPhase::Active);
+        let mut call = None;
+        LiveCall::settle(&mut call, &[active("llts-7")]);
+        assert_eq!(call.as_ref().map(LiveCall::id), Some("llts-7"));
+        LiveCall::settle(&mut call, &[]);
+        assert_eq!(call, None);
+
+        LiveCall::follow(&mut call, &active("/org/ofono/call1"));
+        LiveCall::settle(&mut call, &[]);
+        assert_eq!(call.as_ref().map(LiveCall::id), Some("/org/ofono/call1"));
     }
 
     #[test]

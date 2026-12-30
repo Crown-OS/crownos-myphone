@@ -8,6 +8,8 @@ pub enum LinkError {
     Unavailable,
     #[error("The phone did not answer in time")]
     TimedOut,
+    #[error("The phone stopped sharing this")]
+    Withdrawn,
     #[error("This version of CrownLink cannot do that yet")]
     Unsupported,
     #[error("{0}")]

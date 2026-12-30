@@ -72,3 +72,72 @@ fn clicking_a_list_row_calls_only_its_own_action() {
     app.settle();
     assert_eq!(clicks.borrow().as_slice(), [2, 1]);
 }
+
+#[test]
+fn phone_status_follows_revocation_disconnection_and_recovery() {
+    use crate::{app::link_events::finish_link, shell, state::Store};
+    use crownos_myphone_core::{
+        bridge::link::LinkEvent,
+        model::device::{BatteryLevel, DeviceClass, DeviceKey, Phone, Service, Services},
+        util::clock::LocalClock,
+    };
+
+    let mounted = Rc::new(std::cell::Cell::new(None));
+    let handle = Rc::clone(&mounted);
+    let mut app = TestApp::with_size(
+        component(move |cx| {
+            provide_theme(cx, Theme::light());
+            let store = Store::new(cx, LocalClock::now());
+            handle.set(Some(store));
+            shell(store)
+        }),
+        540.0,
+        720.0,
+    );
+    app.settle();
+    let Some(store) = mounted.get() else {
+        panic!("phone window did not mount")
+    };
+    let mut phone = Phone {
+        key: DeviceKey([1; 32]),
+        name: "Test phone".into(),
+        class: DeviceClass::Phone,
+        connected: true,
+        battery: Some(BatteryLevel {
+            percent: 54,
+            charging: false,
+        }),
+        allowed: Services::NONE.with(Service::Calls),
+        running: Services::NONE.with(Service::Calls),
+    };
+    let mut show = |events| {
+        finish_link(app.ui().cx(), store, events);
+        app.advance_ms(20).settle().semantics_snapshot()
+    };
+    let connected = show(vec![
+        LinkEvent::Available(true),
+        LinkEvent::Phones(vec![phone.clone()]),
+    ]);
+    assert!(
+        connected.contains("54%") && connected.contains("Active"),
+        "{connected}"
+    );
+    phone.allowed = Services::NONE;
+    phone.running = Services::NONE;
+    let revoked = show(vec![
+        LinkEvent::Phones(vec![phone.clone()]),
+        LinkEvent::Withdrawn {
+            device: phone.key,
+            service: Service::Calls,
+        },
+    ]);
+    assert!(!revoked.contains("Active"));
+    phone.connected = false;
+    phone.battery = None;
+    let offline = show(vec![LinkEvent::Phones(vec![phone])]);
+    assert!(offline.contains("Offline") && !offline.contains("54%"));
+    let stopped = show(vec![LinkEvent::Phones(vec![]), LinkEvent::Available(false)]);
+    assert!(stopped.contains("unavailable") && !stopped.contains("Test phone"));
+    let restarted = show(vec![LinkEvent::Available(true), LinkEvent::Phones(vec![])]);
+    assert!(restarted.contains("No phone is paired"));
+}

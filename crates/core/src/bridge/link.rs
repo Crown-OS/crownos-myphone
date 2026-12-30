@@ -190,6 +190,17 @@ pub enum LinkEvent {
         device: DeviceKey,
         report: CallReport,
     },
+    /// Every call the phone itself reports, as read rather than as pushed.
+    Calls {
+        device: DeviceKey,
+        reports: Vec<CallReport>,
+    },
+    /// The device disconnected, was unpaired or may no longer share
+    /// `service`: what it published for it is not true any more.
+    Withdrawn {
+        device: DeviceKey,
+        service: Service,
+    },
     Collections {
         device: DeviceKey,
         calls: Option<CallCounts>,
